@@ -17,11 +17,13 @@ ROOT = Path(__file__).resolve().parents[3]
             """
 import importlib.util, uuid
 from datetime import UTC, datetime, timedelta
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from hypermesh_ticket import TicketClaims, issue_ticket, verify_ticket
 now = datetime.now(UTC)
 claims = TicketClaims(lease_id=uuid.uuid4(), device_id=uuid.uuid4(), gateway_id=uuid.uuid4(), client_address='10.77.0.2/32', status='active', exp=now+timedelta(hours=1), tenant_id=uuid.uuid4())
-token = issue_ticket(claims, key=b'isolated-wheel-fixture-key')
-assert verify_ticket(token, gateway_id=claims.gateway_id, now=now, key=b'isolated-wheel-fixture-key').lease_id == claims.lease_id
+private_key = Ed25519PrivateKey.generate()
+token = issue_ticket(claims, private_key=private_key)
+assert verify_ticket(token, gateway_id=claims.gateway_id, now=now, public_key=private_key.public_key()).lease_id == claims.lease_id
 assert importlib.util.find_spec('hypermesh_service') is None
 assert importlib.util.find_spec('api') is None
 """,
