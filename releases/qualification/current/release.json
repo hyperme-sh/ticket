@@ -5,11 +5,11 @@
     "hypermesh-ticket": {
       "version": "0.1.0",
       "contract": "contract.json",
-      "contract_sha256": "fcf8557300164ad7cd6e1734a1e41bc0e5863516d1aed8224df58d00c08cc79f",
+      "contract_sha256": "c35360d1dda48eb33347a8c7a7c558f0f8f37a9a5ec2724c8c3f5fe4f94bad8e",
       "artifact": {
         "kind": "package",
-        "uri": "urn:sha256:221bd348b87452b110c144fafe706450e2aaf0befc76942642e65b8a58aa8558",
-        "sha256": "221bd348b87452b110c144fafe706450e2aaf0befc76942642e65b8a58aa8558"
+        "uri": "urn:sha256:69f7866f87e401453299fbdafe8f5b6c38350f417842daf6e46ddf014b126c87",
+        "sha256": "69f7866f87e401453299fbdafe8f5b6c38350f417842daf6e46ddf014b126c87"
       }
     }
   },
