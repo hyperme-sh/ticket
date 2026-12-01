@@ -15,10 +15,14 @@ def verify(root):
     records = json.loads((directory / 'manifest.json').read_text())['dependencies']
     project = tomllib.loads((root / 'pyproject.toml').read_text())
     lock = tomllib.loads((root / 'uv.lock').read_text())
+    pin_pattern = r'(v\d+\.\d+\.\d+|[0-9a-f]{40})'
     declared = {}
     for requirement in project['project']['dependencies']:
         if 'git+' in requirement:
-            match = re.fullmatch(r'(controlplane-[a-z]+) @ git\+https://github.com/hyperme-sh/\1\.git@([0-9a-f]{40})', requirement)
+            match = re.fullmatch(
+                rf'(controlplane-[a-z]+) @ git\+https://github.com/hyperme-sh/\1\.git@{pin_pattern}',
+                requirement,
+            )
             if not match or match[1] in declared:
                 raise ValueError('Unsupported or duplicate dependency pin')
             declared[match[1]] = match[2]
@@ -27,11 +31,15 @@ def verify(root):
     wheels = []
     for record in records:
         name = record['distribution']
-        revision = record['dependency_revision']
-        if declared[name] != revision or record['artifact_revision'] != revision:
+        pin = record['dependency_revision']
+        resolved = record['artifact_revision']
+        if declared[name] != pin:
             raise ValueError('Fixture does not match dependency revision')
         entries = [p for p in lock['package'] if p['name'] == name]
-        git = f'https://github.com/hyperme-sh/{name}.git?rev={revision}#{revision}'
+        if pin == resolved:
+            git = f'https://github.com/hyperme-sh/{name}.git?rev={pin}#{pin}'
+        else:
+            git = f'https://github.com/hyperme-sh/{name}.git?rev={pin}#{resolved}'
         if len(entries) != 1 or entries[0]['version'] != record['version'] or entries[0]['source'] != {'git': git}:
             raise ValueError('Fixture does not match locked dependency')
         filename = record['wheel']
