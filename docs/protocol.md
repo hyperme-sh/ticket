@@ -8,16 +8,12 @@ no routes, database tables or service lifecycle.
 This tree is package `0.1.0`. That version is independent of the wire format.
 The wire format is version 1: `hm1.<body>.<signature>`,
 with a canonical JSON body and signed `v=1`. New issuance signs the exact body
-with Ed25519 and includes `alg: Ed25519`. The existing `key=` issuance API
-retains marker-free HMAC-SHA256 bytes for migration. Verifiers accept legacy
-absent/`HS256` markers only before a required timezone-aware overlap deadline
-(`hmac_accept_until=` or `HYPERMESH_TICKET_HMAC_ACCEPT_UNTIL`). Unset, malformed,
-or elapsed deadlines reject HMAC, including when the key is explicit.
+with Ed25519 and includes `alg: Ed25519`. Verification requires this
+signed algorithm marker and rejects marker-free and HS256 tickets.
 
 Tenant, device, lease, address, contract, gateway, expiry, purpose and revocation
 semantics remain unchanged. Ed25519 verification uses only a public key;
-no source signing-key default exists. The README describes verifier-first
-migration and configuration. No synchronized peer version is required.
+no source signing-key default exists. The README documents key configuration.
 
 `purpose_from_authorization` uses the declared `controlplane-identity` dependency
 to read an authenticated API-key exchange JWT. Applications configure identity

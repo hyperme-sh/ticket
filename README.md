@@ -16,14 +16,13 @@ the public key. The signing key never belongs on the gateway.
 
 The token remains `hm1.<body>.<signature>`. The body is canonical UTF-8 JSON and
 the signature covers its exact bytes, including the `alg: Ed25519` marker.
-Both segments use unpadded base64url. Existing marker-free HMAC tickets retain
-their exact bytes and verify only during an explicit overlap; `HS256` is also
-recognized during that overlap. Unknown markers are rejected.
+Both segments use unpadded base64url. Verification requires the signed
+Ed25519 algorithm marker.
 
 | JSON field | Claim | Meaning |
 | --- | --- | --- |
 | `v` | | `1` |
-| `alg` | | `Ed25519`; legacy absent or `HS256` only within overlap |
+| `alg` | | `Ed25519` |
 | `lid` | `lease_id` | Lease this grant belongs to |
 | `did` | `device_id` | Host device |
 | `rid` | `gateway_id` | Gateway allowed to honor the ticket |
@@ -141,21 +140,6 @@ Environment configuration uses base64-encoded raw 32-byte keys:
 `HYPERMESH_TICKET_ED25519_PUBLIC_KEY` for verifiers. Malformed or missing keys
 fail closed. No development signing-key fallback exists.
 
-For independently updated peers, deploy verifier support first and configure
-`HYPERMESH_TICKET_HMAC_ACCEPT_UNTIL` as an absolute ISO-8601 timestamp including
-timezone. Legacy verification additionally needs `HYPERMESH_TICKET_HMAC_KEY`
-(or explicit `key=`). The deadline is mandatory even with explicit keys;
-at or after it, HMAC is rejected. `hmac_accept_until=` supplies the same policy
-programmatically. Remove HMAC credentials after the migration. Before switching
-issuance, confirm all intended verifiers support Ed25519 through the scheduled
-consumer contract. A rollback verifier must retain Ed25519 support while those
-tickets remain valid. Do not extend the overlap automatically.
-
-Explicit `issue_ticket(..., key=...)` retains the original HMAC bytes for migration.
-Environment issuance prefers Ed25519. An existing HMAC-only signer can continue
-issuing during the configured overlap; missing or expired overlap refuses it.
-An invalid configured Ed25519 private key never falls back to HMAC.
-
 ## How Hypermesh uses it
 
 [Hypermesh](https://hyperme.sh) places an inference lease on a host and a gateway. The control plane assigns the WireGuard peer and the signed lease ticket. [hypermesh-gateway](https://github.com/hyperme-sh/hypermesh-gateway) (`hypermesh-gateway-service` 0.1.0) caches the ticket and applies the peer update. Chat authorization in that service is this library.
@@ -166,7 +150,7 @@ On the chat path the gateway calls `honor_ticket` with its gateway id, the clock
 
 The renter chat door then calls `require_renter_chat_purpose`, which accepts `renter` and `service`. The opt-in IR door calls `require_ir_chat_purpose`, which accepts `ir`. `require_ticket_tenant` checks the signed tenant against the tenant that door resolved. When the caller presents an API-key exchange JWT, `purpose_from_authorization` reads the purpose claim from it.
 
-A failed `honor_ticket` check — bad MAC, wrong gateway, inactive lease, revoked lease id, or expiry — becomes HTTP 409 `instance not ready`. The gateway does that check from the cached ticket. It does not call `GET /leases` for each completion.
+A failed `honor_ticket` check — bad signature, wrong gateway, inactive lease, revoked lease id, or expiry — becomes HTTP 409 `instance not ready`. The gateway does that check from the cached ticket. It does not call `GET /leases` for each completion.
 
 ## Develop and test
 

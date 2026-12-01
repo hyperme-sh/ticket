@@ -32,11 +32,6 @@
         "default": "f510f0b54aa12e25b2f6ba4406f79e0ea0f0959dafd222243caedd750090d77c",
         "kind": "attribute"
       },
-      "TICKET_HMAC_ENV": {
-        "annotation": null,
-        "default": "91d627a2e7815632e42cfa3074626374686b721d45e777edfeedc88e1f940b54",
-        "kind": "attribute"
-      },
       "TICKET_PREFIX": {
         "annotation": null,
         "default": "fcd14fd5c501158fbb1587b6688815c858c41622c8fd2ae482e6b3c2f1271185",
@@ -343,12 +338,6 @@
           }
         ],
         "returns": "TicketClaims"
-      },
-      "ticket_hmac_key": {
-        "decorators": [],
-        "kind": "function",
-        "parameters": [],
-        "returns": "bytes"
       },
       "verify_ticket": {
         "decorators": [],

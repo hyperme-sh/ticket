@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import hmac
 import json
 import os
 import uuid
@@ -26,14 +25,11 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 
 TICKET_VERSION = 1
 TICKET_PREFIX = "hm1"
-TICKET_HMAC_ENV = "HYPERMESH_TICKET_HMAC_KEY"
 TICKET_DEV_ENV = "HYPERMESH_DEV"
 TICKET_PRIVATE_KEY_ENV = "HYPERMESH_TICKET_ED25519_PRIVATE_KEY"
 TICKET_PUBLIC_KEY_ENV = "HYPERMESH_TICKET_ED25519_PUBLIC_KEY"
-TICKET_HMAC_OVERLAP_ENV = "HYPERMESH_TICKET_HMAC_ACCEPT_UNTIL"
 INSTANCE_NOT_READY = "instance not ready"
 TICKET_STATUS_ACTIVE = "active"
-_MISSING_TICKET_KEY = "HYPERMESH_TICKET_HMAC_KEY is required"
 
 # Purpose is a field on the signed ticket, not a Keycloak role and not an IdP.
 TICKET_PURPOSE_RENTER = "renter"
@@ -161,13 +157,6 @@ def purpose_from_authorization(authorization: str) -> str | None:
     return value
 
 
-def ticket_hmac_key() -> bytes:
-    raw = (os.environ.get(TICKET_HMAC_ENV) or "").strip()
-    if raw:
-        return raw.encode("utf-8")
-    raise TicketError(_MISSING_TICKET_KEY)
-
-
 def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
 
@@ -206,10 +195,6 @@ def _canonical(payload: dict[str, object]) -> bytes:
     return json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
 
 
-def _mac(body: bytes, *, key: bytes) -> bytes:
-    return hmac.new(key, body, hashlib.sha256).digest()
-
-
 def _key_bytes(name: str) -> bytes:
     try:
         value = base64.b64decode(os.environ.get(name, ""), validate=True)
@@ -221,42 +206,21 @@ def _key_bytes(name: str) -> bytes:
 
 
 def issue_ticket(
-    claims: TicketClaims, *, key: bytes | None = None,
-    private_key: Ed25519PrivateKey | None = None,
+    claims: TicketClaims, *, private_key: Ed25519PrivateKey | None = None,
 ) -> str:
-    """Sign with Ed25519; explicit legacy key= preserves historical HMAC bytes."""
+    """Sign a lease grant with the Plane's Ed25519 private key."""
     if claims.status != TICKET_STATUS_ACTIVE:
         raise TicketError("ticket is only issued for an active lease")
     if not claims.client_address.strip():
         raise TicketError("client_address is required")
-    if private_key is not None and key is not None:
-        raise TicketError("ambiguous signing keys")
     payload = _claims_payload(claims)
-    if private_key is None and key is None:
-        if os.environ.get(TICKET_PRIVATE_KEY_ENV) or not os.environ.get(TICKET_HMAC_ENV):
-            private_key = Ed25519PrivateKey.from_private_bytes(_key_bytes(TICKET_PRIVATE_KEY_ENV))
-        else:
-            if datetime.now(UTC) >= _overlap_end(None):
-                raise TicketError("HMAC overlap ended")
-            key = ticket_hmac_key()
-    if private_key is not None:
-        if not isinstance(private_key, Ed25519PrivateKey):
-            raise TicketError("Ed25519 private key required")
-        payload["alg"] = "Ed25519"
+    if private_key is None:
+        private_key = Ed25519PrivateKey.from_private_bytes(_key_bytes(TICKET_PRIVATE_KEY_ENV))
+    if not isinstance(private_key, Ed25519PrivateKey):
+        raise TicketError("Ed25519 private key required")
+    payload["alg"] = "Ed25519"
     body = _canonical(payload)
-    signature = private_key.sign(body) if private_key is not None else _mac(body, key=key)
-    return f"{TICKET_PREFIX}.{_b64url(body)}.{_b64url(signature)}"
-
-
-def _overlap_end(value: datetime | None) -> datetime:
-    if value is None:
-        try:
-            value = datetime.fromisoformat(os.environ.get(TICKET_HMAC_OVERLAP_ENV, ""))
-        except ValueError as exc:
-            raise TicketError("HMAC overlap end is required") from exc
-    if value.tzinfo is None:
-        raise TicketError("HMAC overlap end must include timezone")
-    return value
+    return f"{TICKET_PREFIX}.{_b64url(body)}.{_b64url(private_key.sign(body))}"
 
 
 def _parse_token(token: str) -> tuple[dict[str, object], bytes, bytes]:
@@ -302,9 +266,7 @@ def verify_ticket(
     gateway_id: uuid.UUID,
     now: datetime | None = None,
     revoked_lease_ids: Collection[uuid.UUID] | Iterable[uuid.UUID] = (),
-    key: bytes | None = None,
     public_key: Ed25519PublicKey | None = None,
-    hmac_accept_until: datetime | None = None,
 ) -> TicketClaims:
     """Verify signature + exp + assigned gateway locally. Does not call GET /leases."""
 
@@ -312,24 +274,16 @@ def verify_ticket(
     if clock.tzinfo is None:
         clock = clock.replace(tzinfo=UTC)
     payload, body, sig = _parse_token(token)
-    algorithm = payload.get("alg")
-    if algorithm == "Ed25519":
-        if public_key is None:
-            public_key = Ed25519PublicKey.from_public_bytes(_key_bytes(TICKET_PUBLIC_KEY_ENV))
-        if not isinstance(public_key, Ed25519PublicKey):
-            raise TicketError("Ed25519 public key required")
-        try:
-            public_key.verify(sig, body)
-        except InvalidSignature as exc:
-            raise TicketError("bad signature") from exc
-    elif algorithm is None or algorithm == "HS256":
-        if clock >= _overlap_end(hmac_accept_until):
-            raise TicketError("HMAC overlap ended")
-        signing_key = key if key is not None else ticket_hmac_key()
-        if not hmac.compare_digest(sig, _mac(body, key=signing_key)):
-            raise TicketError("bad signature")
-    else:
+    if payload.get("alg") != "Ed25519":
         raise TicketError("unsupported ticket algorithm")
+    if public_key is None:
+        public_key = Ed25519PublicKey.from_public_bytes(_key_bytes(TICKET_PUBLIC_KEY_ENV))
+    if not isinstance(public_key, Ed25519PublicKey):
+        raise TicketError("Ed25519 public key required")
+    try:
+        public_key.verify(sig, body)
+    except InvalidSignature as exc:
+        raise TicketError("bad signature") from exc
     if payload.get("v") != TICKET_VERSION:
         raise TicketError("unsupported ticket version")
     claims = _claims_from_payload(payload)
@@ -350,9 +304,7 @@ def honor_ticket(
     gateway_id: uuid.UUID,
     now: datetime | None = None,
     revoked_lease_ids: Collection[uuid.UUID] | Iterable[uuid.UUID] = (),
-    key: bytes | None = None,
     public_key: Ed25519PublicKey | None = None,
-    hmac_accept_until: datetime | None = None,
 ) -> TicketClaims:
     """Router chat gate. Valid unexpired ticket → claims. Else 409 instance not ready."""
 
@@ -362,9 +314,7 @@ def honor_ticket(
             gateway_id=gateway_id,
             now=now,
             revoked_lease_ids=revoked_lease_ids,
-            key=key,
             public_key=public_key,
-            hmac_accept_until=hmac_accept_until,
         )
     except TicketError as exc:
         raise TicketNotReady() from exc
@@ -374,10 +324,8 @@ __version__ = "0.1.0"
 __all__ = [
     "TICKET_VERSION",
     "TICKET_PREFIX",
-    "TICKET_HMAC_ENV",
     "TICKET_PRIVATE_KEY_ENV",
     "TICKET_PUBLIC_KEY_ENV",
-    "TICKET_HMAC_OVERLAP_ENV",
     "TICKET_DEV_ENV",
     "INSTANCE_NOT_READY",
     "TICKET_STATUS_ACTIVE",
@@ -399,7 +347,6 @@ __all__ = [
     "renter_key_fingerprint",
     "require_ticket_tenant",
     "purpose_from_authorization",
-    "ticket_hmac_key",
     "issue_ticket",
     "verify_ticket",
     "honor_ticket",
