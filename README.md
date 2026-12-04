@@ -1,6 +1,6 @@
 # hypermesh-ticket
 
-Python library that signs and verifies Hypermesh lease tickets. A ticket is a short signed grant (`hm1`, version 1) binding a lease to a tenant, a device, a gateway, and the host WireGuard address the gateway should use. The package name is `hypermesh-ticket`, the import is `hypermesh_ticket`, and this tree is version **0.1.0**. The wire contract is [docs/protocol.md](docs/protocol.md).
+Python library that signs and verifies Hypermesh lease tickets. A ticket is a short signed grant (`hm1`, version 1) binding a lease to a tenant, a device, a gateway, and the host WireGuard address the gateway should use. The package name is `hypermesh-ticket`, the import is `hypermesh_ticket`, and this tree is version **0.1.1**. The wire contract is [docs/protocol.md](docs/protocol.md).
 
 ## Why
 
@@ -175,7 +175,7 @@ Gateway tests live in [hypermesh-gateway](https://github.com/hyperme-sh/hypermes
 
 ## Release and versioning
 
-This tree is package **0.1.0** on release line **0.1**. The wire format stays `hm1` / `v=1` when the package version changes. Tags named `vMAJOR.MINOR.PATCH` are the stable channel. Tags named `test-<commit>` are development snapshots. Qualification artifacts, the published `v0.24.0` record, and the stable-tag publisher are documented in [docs/releasing.md](docs/releasing.md).
+This tree is package **0.1.1** on release line **0.1**. The wire format stays `hm1` / `v=1` when the package version changes. Tags named `vMAJOR.MINOR.PATCH` are the stable channel. Tags named `test-<commit>` are development snapshots. Qualification artifacts, the published `v0.24.0` record, and the stable-tag publisher are documented in [docs/releasing.md](docs/releasing.md).
 
 ## License
 

@@ -5,7 +5,7 @@ issuance, local verification, chat-purpose gates and renter-key fingerprints.
 Hypermesh and its gateway import the public `hypermesh_ticket` module. It owns
 no routes, database tables or service lifecycle.
 
-This tree is package `0.1.0`. That version is independent of the wire format.
+This tree is package `0.1.1`. That version is independent of the wire format.
 The wire format is version 1: `hm1.<body>.<signature>`,
 with a canonical JSON body and signed `v=1`. New issuance signs the exact body
 with Ed25519 and includes `alg: Ed25519`. Verification requires this
