@@ -1,5 +1,6 @@
 """Exercise the independently installed identity dependency and ticket scope."""
 import importlib.util
+from importlib.metadata import requires, version
 from types import SimpleNamespace
 import uuid
 
@@ -22,11 +23,16 @@ def test_purpose_uses_installed_identity(purpose, monkeypatch):
 
 
 def test_distribution_metadata_retains_exact_identity_pin():
-    from importlib.metadata import requires
     dependencies = requires('hypermesh-ticket')
     identity = [value for value in dependencies if value.startswith('controlplane-identity')]
-    assert len(identity) == 1
-    assert 'git+https://github.com/hyperme-sh/controlplane-identity.git@v0.15.0' in identity[0]
+    requirement, = identity
+    name, _, source = requirement.partition('@')
+    assert name.strip() == 'controlplane-identity'
+    assert source.strip() == (
+        'git+https://github.com/hyperme-sh/controlplane-identity.git'
+        '@08a5eecc418499ae57e0f5a5fe1d830b4103aa7b'
+    )
+    assert version('controlplane-identity') == '0.16.0'
 
 
 @pytest.mark.parametrize('blocked', [False, True])
