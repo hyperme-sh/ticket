@@ -320,7 +320,7 @@ def honor_ticket(
         raise TicketNotReady() from exc
 
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 __all__ = [
     "TICKET_VERSION",
     "TICKET_PREFIX",

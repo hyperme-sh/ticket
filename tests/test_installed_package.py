@@ -2,6 +2,13 @@
 import os
 import subprocess
 import sys
+from importlib.metadata import version
+
+
+def test_package_version_matches_distribution():
+    from hypermesh_ticket import __version__
+
+    assert __version__ == version("hypermesh-ticket")
 
 
 def test_installed_package_does_not_require_hypermesh_service(tmp_path):

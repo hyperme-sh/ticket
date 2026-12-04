@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "versions": {
-    "pyproject.toml": "0.1.0"
+    "pyproject.toml": "0.1.1"
   },
   "restorations": [
     {
@@ -53,7 +53,7 @@
     "controlplane-tenancy": "0.14.0",
     "controlplane-owner-integration": "0.1.0",
     "spanopticon-tests": "0.2.0",
-    "hypermesh-ticket": "0.1.0",
+    "hypermesh-ticket": "0.1.1",
     "hypermesh-visor": "0.1.0",
     "visor-native-mcp-discovery-check": "0.0.0",
     "hypermesh-companion": "0.1.0",
