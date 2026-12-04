@@ -53,7 +53,7 @@ A new incompatible ticket needs its own prefix and signed `v`. A token that star
 
 ## Practical use
 
-Python 3.13 or newer. The declared dependency is `controlplane-identity` 0.15.0 from [hyperme-sh/controlplane-identity](https://github.com/hyperme-sh/controlplane-identity) at tag `v0.15.0`. That repository is public.
+Python 3.13 or newer. The declared dependency is the public [controlplane-identity v0.16.0 source](https://github.com/hyperme-sh/controlplane-identity/tree/v0.16.0) at commit `08a5eecc418499ae57e0f5a5fe1d830b4103aa7b`.
 
 From a checkout, with [uv](https://docs.astral.sh/uv/) 0.11.26:
 
